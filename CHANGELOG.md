@@ -1,5 +1,31 @@
 # Changelog — psc-ps-api
 
+## [2026-12-03]
+
+### Ajouté
+
+#### Index des structures (API PM) — collection `structure`
+- Nouvelle collection `structure` : une structure (personne morale) par type + identifiant + SIRET + FINESS EJ +
+  code postal, reconstruite en entier
+  depuis `ps` (`StructureIndexService`, agrégation `$out` : jamais à moitié remplie, index conservés). MongoDB 4.2 minimum.
+- Règles : type + identifiant tirés de `oldStructureId` (1 FINESS, 3 SIRET, 4 RPPS rang), sinon FINESS › SIRET ›
+  id technique ; deux variantes qui diffèrent par le SIRET, le FINESS EJ ou le code postal donnent deux structures,
+  chacune retrouvable par ses identifiants ; les variantes qui ne diffèrent que par la raison sociale, le code
+  commune, le secteur, le SIREN ou l'id technique (doublons C/R) sont fusionnées, la plus fréquente est affichée ;
+  ordre total (résultat stable d'une reconstruction à l'autre) ; `activitySectorCode` lu dans la workSituation.
+- Index : `ids`, `identifierType`+`identifier`, texte `legalCommercialName` (français), `activitySectorCode`,
+  `postalCode`, `typeRank`+`nbSituations`. Créés au premier passage ; un ancien index texte (extract-structures.js) est remplacé, un ancien index unique
+  `structure_identifier_uidx` est supprimé avant la reconstruction.
+- `POST /v2/structure/rebuild` : lance la reconstruction en tâche de fond (`202`, `409` si déjà en cours). Appelé par pscload.
+- `GET /v2/structure?identifier=&limit=` : cherche dans tous les identifiants (FINESS site, SIRET, SIREN, FINESS EJ, RPPS rang).
+- `GET /v2/structure/search?legalCommercialName=&activitySectorCode=&postalCode=&limit=` : tous les mots (entiers),
+  casse/accents/pluriel ignorés, filtre exact sur le secteur, préfixe sur le code postal.
+- Tri commun : FINESS › SIRET › RPPS rang, puis nombre de situations. `limit` : 20 par défaut, 100 au plus.
+- Le test de reconstruction est sauté sur le Mongo embarqué des tests (3.5.5, trop ancien pour l'agrégation) ;
+  il passe sur un MongoDB récent.
+
+---
+
 ## [2026-04-02]
 
 ### Modifié

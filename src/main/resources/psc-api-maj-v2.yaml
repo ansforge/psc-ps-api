@@ -13,6 +13,8 @@ tags:
     description: ps
   - name: toggle
     description: toggle
+  - name: structure
+    description: Index des structures (personnes morales), reconstruit depuis ps
 paths:
   /v2/ps:
     get:
@@ -654,8 +656,153 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /v2/structure:
+    get:
+      tags:
+        - structure
+      summary: Structures dont un identifiant (FINESS site, SIRET, SIREN, FINESS EJ, RPPS rang) vaut la valeur cherchée
+      description: FINESS d'abord, puis SIRET, puis RPPS rang ; à type égal, la structure qui a le plus de situations d'exercice.
+      operationId: get-structure-by-identifier
+      parameters:
+        - name: identifier
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+      responses:
+        '200':
+          description: Structures trouvées (tableau vide si aucune)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PmStructure'
+        '400':
+          description: Données invalides ou absentes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Erreur interne serveur
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /v2/structure/search:
+    get:
+      tags:
+        - structure
+      summary: Structures dont la raison sociale contient tous les mots cherchés
+      description: Insensible à la casse et aux accents. Même tri que GET /v2/structure.
+      operationId: search-structure-by-name
+      parameters:
+        - name: legalCommercialName
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: activitySectorCode
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: postalCode
+          in: query
+          required: false
+          description: Début du code postal (ex. 75 ou 75018)
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+      responses:
+        '200':
+          description: Structures trouvées (tableau vide si aucune)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PmStructure'
+        '400':
+          description: Données invalides ou absentes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Erreur interne serveur
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /v2/structure/rebuild:
+    post:
+      tags:
+        - structure
+      summary: Reconstruit la collection structure depuis ps (en tâche de fond)
+      description: Appelé par pscload en fin de chargement. La collection est remplacée d'un coup ($out).
+      operationId: rebuild-structure-index
+      responses:
+        '202':
+          description: Reconstruction lancée
+        '409':
+          description: Une reconstruction est déjà en cours
+        '500':
+          description: Erreur interne serveur
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
 components:
   schemas:
+    PmStructure:
+      description: Structure de l'index des personnes morales (1 par type + identifiant + SIRET + FINESS EJ + code postal)
+      type: object
+      properties:
+        structureTechnicalId:
+          type: string
+        identifierType:
+          type: string
+          description: 1 FINESS, 3 SIRET, 4 RPPS rang
+        identifier:
+          type: string
+        siteFINESS:
+          type: string
+        siteSIRET:
+          type: string
+        siteSIREN:
+          type: string
+        legalEstablishmentFINESS:
+          type: string
+        legalCommercialName:
+          type: string
+        postalCode:
+          type: string
+        communeCode:
+          type: string
+        activitySectorCode:
+          type: string
+        nbSituations:
+          type: integer
     PsSearchResult:
       description: Résultat de recherche par traits d'identité
       type: object
